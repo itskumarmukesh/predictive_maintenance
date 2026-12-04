@@ -34,15 +34,15 @@ what to drop by experiment (with/without), not by correlation alone. s6 parked.
 2. Why not drop s9 and s14 when engines disagree about them?
    For about 55-60% of engines they rise steeply near failure, the period where accurate predictions matter most, so dropping them throws away strong signal. Correlation is only a rough guide. The proper test is an experiment: train with and without them and compare validation error.
 
-## Phase 2D: operating conditions (2026-12-02)
-**Did:** Explored FD002's three operating settings, grouped cycles into 6 conditions, with KMeans, found sensors constant inside every condition, normalized sensors per condition and compared one engine before and after.
+## Phase 2D addendum: sensors inside conditions (2026-12-02)
+**Saw:** Inside every flight condition, s1, s5, s18 and s19 take a single value, so they only identify the condition. s10 (5 of 6 conditions) and s16 (1 of 6) flip between two neighbouring values one display step (0.01) apart, e.g. 1.02 / 1.03, like s6 in FD001. That is rounding flicker, not real movement (untested whether the flicker relates to wear).
 
-**Saw:** The settings form 6 tight clumps (op3 = 60 in one, 100 in the other five). KMeans centres are round numbers, so no blended groups. Group sizes are unequal: (42, 0.84, 100) has 13,458 rows, the others about 8,000 (open question). s1, s5 and s18 take one value per condition (copies of the condition); s10 (9 values over 6 conditions), s16 and s19 (2 values each) still need checking; 15 sensors vary inside every condition. Raw s7 jumps between about 140 and 555 because of the condition; after normalizing, s11 shows a clear rise and s7 a weaker, noisier fall.
+**Decision:** Core sensor set of 14 for all subsets: s2 s3 s4 s7 s8 s9 s11 s12 s13 s14 s15 s17 s20 s21. Parked: s6, s10, s16 (flicker) and s1, s5, s18, s19 (constant inside conditions). Parked sensors can be re-tested later by experiment.
 
-**Decisions:** Check constant sensors inside each condition, not across all rows.
-FD001/FD003 are the one-condition special case, so one pipeline should handle all four subsets. Condition groups and normalization means/stds are learned from training data only and reused on test data.
+**Corrects:** Item 6 of the Phase 2 summary now reads: "s1, s5, s18, s19 carry no wear information (constant inside each flight condition); s6, s10, s16 flicker by one display step and are parked."
 
-**Lessons:** Normalizing removes the condition effect but not the noise; smoothing and per-engine baselines are still needed. A first guess from memory (op3 = 40) was wrong; the data said 60 and 100. My first label "constant inside every condition" was wrong: I used min instead of max across conditions. A sensor constant inside every condition has at most 6 distinct values overall; s10 had 9, which exposed it.
+**Lessons:** I first mislabelled these sensors because I used min instead of max
+across conditions. A bounds check (a sensor constant in every condition has at most 6 values) exposed it, and a per-condition table settled it.
  
 
 ## Phase 2 summary: what the data taught me (for the final report)
@@ -56,3 +56,10 @@ FD001/FD003 are the one-condition special case, so one pipeline should handle al
 8. Sensor readings are noisy, so smoothing is needed.
 9. Shortest test histories (31 / 21 / 38 / 19 cycles) limit window length.
 10. cycles_to_failure and life_pct must never be model inputs (leakage).
+
+## Phase 3A: metrics and tests (2026-12-02)
+**Did:** Wrote rmse, mae and nasa_score in src/metrics.py and five unit tests in tests/test_metrics.py. All 5 pass (python -m pytest -q).
+
+**Break test:** <which tests failed when I changed 13.0 to 10.0 in the early cost>
+
+**Lessons:** A metric with a bug corrupts every later result without any error, and tests with hand-checkable numbers are cheap insurance. RMSE and MAE cannot tell early from late; the NASA score can. Run tests from the project root with python -m pytest.
