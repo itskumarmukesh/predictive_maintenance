@@ -37,13 +37,13 @@ what to drop by experiment (with/without), not by correlation alone. s6 parked.
 ## Phase 2D: operating conditions (2026-12-02)
 **Did:** Explored FD002's three operating settings, grouped cycles into 6 conditions, with KMeans, found sensors constant inside every condition, normalized sensors per condition and compared one engine before and after.
 
-**Saw:** The settings form 6 tight clumps (op3 = 60 in one, 100 in the other five). KMeans centres are round numbers, so no blended groups. Group sizes are unequal: (42, 0.84, 100) has 13,458 rows, the others about 8,000 (open question). Inside conditions the same six sensors as FD001 are constant (s1 s5 s10 s16 s18 s19). Raw s7 jumps between about 140 and 555 because of the condition; after normalizing, s11 shows a clear rise and s7 a weaker, noisier fall.
+**Saw:** The settings form 6 tight clumps (op3 = 60 in one, 100 in the other five). KMeans centres are round numbers, so no blended groups. Group sizes are unequal: (42, 0.84, 100) has 13,458 rows, the others about 8,000 (open question). s1, s5 and s18 take one value per condition (copies of the condition); s10 (9 values over 6 conditions), s16 and s19 (2 values each) still need checking; 15 sensors vary inside every condition. Raw s7 jumps between about 140 and 555 because of the condition; after normalizing, s11 shows a clear rise and s7 a weaker, noisier fall.
 
 **Decisions:** Check constant sensors inside each condition, not across all rows.
 FD001/FD003 are the one-condition special case, so one pipeline should handle all four subsets. Condition groups and normalization means/stds are learned from training data only and reused on test data.
 
-**Lessons:** Normalizing removes the condition effect but not the noise; smoothing and per-engine baselines are still needed. A first guess from memory (op3 = 40) was wrong; the data said 60 and 100.
-
+**Lessons:** Normalizing removes the condition effect but not the noise; smoothing and per-engine baselines are still needed. A first guess from memory (op3 = 40) was wrong; the data said 60 and 100. My first label "constant inside every condition" was wrong: I used min instead of max across conditions. A sensor constant inside every condition has at most 6 distinct values overall; s10 had 9, which exposed it.
+ 
 
 ## Phase 2 summary: what the data taught me (for the final report)
 1. Engines run normally for about the first half of life, then degrade, faster near the end.
@@ -51,7 +51,7 @@ FD001/FD003 are the one-condition special case, so one pipeline should handle al
 3. Engines start at different levels (unknown initial wear), so change from an engine's own baseline may matter more than the raw value.
 4. s11 s4 s15 s2 s3 s17 rise and s12 s7 s20 s21 fall consistently; s8/s13 mostly; s9/s14 split the fleet into two groups (about 6 in 10 rise steeply).
 5. s8-s13 and s9-s14 look like twin sensors.
-6. s1 s5 s10 s16 s18 s19 are constant inside a flight condition, so carry no wear information. s6 is parked.
+6. s1, s5, s18 are copies of the flight condition (one value per condition), so carry no wear information; s10, s16, s19 need checking; s6 is parked.
 7. FD002/FD004 need per-condition normalization; FD001/FD003 have one condition.
 8. Sensor readings are noisy, so smoothing is needed.
 9. Shortest test histories (31 / 21 / 38 / 19 cycles) limit window length.
