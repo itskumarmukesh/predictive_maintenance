@@ -180,3 +180,30 @@ correlation between lifetime and average error. It measures remaining uncertaint
 
 **Lessons:** Before using a diagnostic as a target, check that its ideal value is reachable. Zone bias and RMSE are better. A pre-registered rule (>= 0.3 and 5 of 5 folds) kept me from adopting H1 / H2 on small differences. Worries should be tested directly.
 
+## Phase 5F: longer lags and the short-history check (2026-12-02)
+**Did:** Tested slope lags 60 and 80 against 40 and broke the errors down by the number of observed cycles (30-40 / 41-80 / 81+). 310 of the 13,419 test-like rows have at most 40 observed cycles and 2,605 at most 80.
+
+**Saw:** Smoothed RMSE / worst fold / MAE / NASA: G 13.86 / 15.38 / 10.04 / 321; H3 (lag 40) 12.54 / 13.33 / 9.03 / 241; H4 (lag 60) 12.18 / 13.18 / 8.57 / 238; H5 (lag 80) 12.72 / 13.79 / 8.99 / 286. Folds better than H3: H4 5, H5 2. RMSE by observed cycles (G / H3 / H4 / H5): 30-40: 13.8 / 13.6 / 13.7 / 13.8; 41-80: 19.5 / 18.2 / 18.6 / 20.1; 81+: 11.9 / 10.7 / 10.0 / 10.0.
+
+**Decisions (rules fixed beforehand):** Rule 1: H4 beats H3 by 0.36 and wins 5 of 5 folds, so H4 (G + slopes, lag 60) is the frozen feature set; H5 is rejected. Rule 2: in the 30-40 bucket no set is worse than G by more than 0.1, so there is no penalty for short histories (my earlier worry about lag 40 was unfounded for FD001).
+
+**Lessons:** A long lag helps where there is enough history (81+: 11.9 -> 10.0) and hurts where its slope is 0 (lag 80 in the 41-80 bucket: 20.1 vs 19.5 for G). The 41-80 bucket is the hardest (RMSE 18-20): at that age short- and long-lived engines still look alike, which no model can remove. The best of many comparisons looks a little better than it is, so I expect the test RMSE to be above 12.2.
+
+## Phase 5G: light tuning, frozen configuration (2026-12-02)
+**Did:** Tried 8 gradient boosting configurations on the frozen features H4 (smoothing k = 5) under a rule fixed beforehand (adopt only if >= 0.3 RMSE better AND 5 of 5 folds better than the default). Then re-checked the smoothing window on the default configuration.
+
+**Saw:** Smoothed RMSE: default 12.18; fewer leaves 12.19; more leaves 12.32; bigger leaves (min 100) 12.12 (3 of 5 folds); L2 12.21; slow 12.18; fast 12.20; small trees + bigger leaves 12.13 (3 of 5 folds). None meets the rule; the whole range is 0.2 RMSE.
+Smoothing window on the default: k=1 12.51, k=3 12.19, k=5 12.18, k=10 12.36; NASA 263 / 244 / 238 / 232.
+
+**Decisions:** Keep the default configuration. k = 3 (k = 3 and k = 5 tie within 0.01; k = 3 beats k = 5 in 2 of 5 folds; the tie rule takes the smaller k). Frozen: features H4 (set G + slopes, lag 60), cap 125, gradient boosting (200 iterations, learning rate 0.05, 31 leaves, min 20 rows per leaf, no early stopping), k = 3.
+
+**Lessons:** A flat tuning table means the settings are not the limit: more gain must come from information, not knobs. Smoothing helped 1.7 RMSE before slope features and 0.3 after: two fixes for the same problem (noise) overlap. I compared many options on the same validation data, so the validation score is slightly optimistic.
+
+## Phase 5H: first official test evaluation (2026-12-02)
+**Did:** Added src/pipeline.py (frozen settings, fit, predict) with 2 tests (21 pass in total). Trained on all 100 FD001 training engines and predicted each test engine at its last cycle: one evaluation, nothing changed afterwards.
+
+**Saw:** Test set: RMSE 11.5, MAE 8.8, NASA score 210.0, against baselines 43.1 / 35.9 / 33,629 (constant) and 36.8 / 28.0 / 23,170 (age only). The validation estimate was 12.2 / 8.6 / 243.5 (NASA per 100 engines). 54 of 100 engines predicted late. Largest errors
+(engine: last cycle, true, predicted, error): 67: 71, 77, 116.5, +39.5; 50: 74, 79, 105.9, +26.9; 73: 112, 131, 104.3, -26.7; 55: 113, 137, 112.6, -24.4; 25: 48, 145, 121.1, -23.9; 95: 89, 128, 105.9, -22.1.
+
+**Lessons:** The validation protocol was honest: test and validation agree within noise. The two big late errors (engines 67 and 50) are short-lived engines (lives 148 and 153) seen for only 71 and 74 cycles: exactly the failure mode from the validation error
+analysis. About 30% of the NASA score comes from those two engines. Engine 25's error (-23.9) is the cap: true RUL 145, predictions cannot exceed 125.
